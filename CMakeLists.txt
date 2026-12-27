@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(passthrudoctor VERSION 1.0.0 DESCRIPTION "PassThru Doctor, for SAE J2534 pass-thru devices" LANGUAGES CXX RC)
+project(passthrudoctor VERSION 1.0.1 DESCRIPTION "PassThru Doctor, for SAE J2534 pass-thru devices" LANGUAGES CXX RC)
 
 if(NOT WIN32)
 	message(FATAL_ERROR "PassThru Doctor is a Windows program.")

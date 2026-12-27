@@ -56,7 +56,7 @@ The exit status is 0 when no error is found, 1 when errors are found, and 2 when
 The names in this sample are invented.
 
 ```
-PassThru Doctor 1.0.0, for SAE J2534 pass-thru devices
+PassThru Doctor 1.0.1, for SAE J2534 pass-thru devices
 Windows: x64, 64-bit and 32-bit registrations
 
 Registration 1 of 1: Example Tools - Model 7
