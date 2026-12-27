@@ -124,13 +124,20 @@ namespace vehiqlabs::passthrudoctor {
 			return;
 		const RegistryValue* const value = findValue(entry.source.values, j2534::libraryValue);
 		const bool isExpandable = value->type == REG_EXPAND_SZ;
-		const wstring path = isExpandable ? expandEnvironment(api, entry.libraryValue) : entry.libraryValue;
+		const wstring path = isExpandable ? os.Expand(api, entry.source.view, entry.libraryValue) : entry.libraryValue;
 		if (isExpandable)
 			entry.findings.push_back({Severity::WARNING, "library-expandable",
 									  "FunctionLibrary is stored as an expandable string, which some programs do not expand.", vendorSite});
 		if (!isCompletePath(path)) {
 			entry.findings.push_back({Severity::WARNING, "library-relative-path",
 									  "FunctionLibrary does not hold a complete path, so each program loads whichever DLL of that name it finds first.",
+									  reinstallDriver});
+			return;
+		}
+		if (os.IsHiddenFrom(entry.source.view, path)) {
+			entry.findings.push_back({Severity::ERROR, "library-sysnative",
+									  "FunctionLibrary names the driver DLL " + utf8(path) +
+										  " through the folder Sysnative, which only 32-bit programs see, so 64-bit programs cannot load it.",
 									  reinstallDriver});
 			return;
 		}

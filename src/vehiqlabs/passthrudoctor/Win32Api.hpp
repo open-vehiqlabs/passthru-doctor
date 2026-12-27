@@ -17,6 +17,7 @@ namespace vehiqlabs::passthrudoctor {
 		decltype(&::WriteFile) writeFile = &::WriteFile;
 		decltype(&::CloseHandle) closeHandle = &::CloseHandle;
 		decltype(&::ExpandEnvironmentStringsW) expandEnvironment = &::ExpandEnvironmentStringsW;
+		decltype(&::GetEnvironmentVariableW) getEnvironmentVariable = &::GetEnvironmentVariableW;
 		decltype(&::IsWow64Process2) isWow64Process2 = &::IsWow64Process2;
 		decltype(&::GetModuleFileNameW) getModuleFileName = &::GetModuleFileNameW;
 		decltype(&::GetSystemWindowsDirectoryW) getWindowsDirectory = &::GetSystemWindowsDirectoryW;

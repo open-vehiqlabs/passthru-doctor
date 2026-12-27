@@ -14,6 +14,8 @@ $root = 'C:\PassThruDoctorE2E'
 $native = 'HKLM:\SOFTWARE\PassThruSupport.04.04'
 $wow = 'HKLM:\SOFTWARE\WOW6432Node\PassThruSupport.04.04'
 $old = 'HKLM:\SOFTWARE\PassThruSupport'
+$programFiles32 = Join-Path ${env:ProgramFiles(x86)} 'PassThruDoctorE2E'
+$programFiles64 = Join-Path $env:ProgramW6432 'PassThruDoctorE2E'
 $tool64 = Join-Path $Dist 'passthru-doctor.exe'
 $tool32 = Join-Path $Dist 'passthru-doctor-x86.exe'
 $failures = [System.Collections.Generic.List[string]]::new()
@@ -30,14 +32,14 @@ function New-Key([string]$Path) {
 	}
 }
 
-function Register-Device([string]$Base, [string]$Key, [string]$Library) {
+function Register-Device([string]$Base, [string]$Key, [string]$Library, [string]$LibraryType = 'String') {
 	New-Key $Base
 	$path = Join-Path $Base $Key
 	New-Key $path
 	New-ItemProperty -Path $path -Name Vendor -Value 'E2E Vendor' -PropertyType String -Force | Out-Null
 	New-ItemProperty -Path $path -Name Name -Value $Key -PropertyType String -Force | Out-Null
 	New-ItemProperty -Path $path -Name ConfigApplication -Value 'C:\Windows\System32\cmd.exe' -PropertyType String -Force | Out-Null
-	New-ItemProperty -Path $path -Name FunctionLibrary -Value $Library -PropertyType String -Force | Out-Null
+	New-ItemProperty -Path $path -Name FunctionLibrary -Value $Library -PropertyType $LibraryType -Force | Out-Null
 	New-ItemProperty -Path $path -Name CAN -Value 1 -PropertyType DWord -Force | Out-Null
 	return $path
 }
@@ -102,14 +104,20 @@ function Test-Loopback {
 	}
 }
 
+$folders = @($root, $programFiles32, $programFiles64)
+$present = @($folders | Where-Object { Test-Path $_ })
+if ($present.Count -ne 0) { throw "e2e.ps1 creates and then deletes these folders, so it does not start while they exist: $($present -join ', ')" }
+
 $drive = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
 $auditSubcategory = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 $previousAudit = $null
 $started = Get-Date
 try {
-	New-Item -ItemType Directory -Force "$root\x64", "$root\x86", "$root\program" | Out-Null
+	New-Item -ItemType Directory -Force "$root\x64", "$root\x86", "$root\program", $programFiles32, $programFiles64 | Out-Null
 	Copy-Item "$Fakes64\*.dll" "$root\x64"
 	Copy-Item "$Fakes32\*.dll" "$root\x86"
+	Copy-Item "$Fakes64\fake-ok.dll" $programFiles64
+	Copy-Item "$Fakes32\fake-ok.dll" $programFiles32
 	foreach ($copy in 'fake-wrong-machine.dll', 'fake-oversized.dll', 'fake-both-views.dll') {
 		Copy-Item "$Fakes64\fake-ok.dll" "$root\x64\$copy"
 	}
@@ -132,7 +140,10 @@ try {
 	Register-Device $native 'E2E - Runtime Load' "$root\x64\fake-runtime-load.dll" | Out-Null
 	Register-Device $native 'E2E - Both Views' "$root\x64\fake-both-views.dll" | Out-Null
 	Register-Device $wow 'E2E - Both Views' "$root\x64\fake-both-views.dll" | Out-Null
+	Register-Device $native 'E2E - Program Files' '%ProgramFiles%\PassThruDoctorE2E\fake-ok.dll' 'ExpandString' | Out-Null
+	Register-Device $wow 'E2E - Program Files' '%ProgramFiles%\PassThruDoctorE2E\fake-ok.dll' 'ExpandString' | Out-Null
 	Register-Device $native 'E2E - Long Export' "$root\x64\fake-long-name.dll" | Out-Null
+	Register-Device $native 'E2E - Sysnative' "$env:WINDIR\Sysnative\fake-ok.dll" | Out-Null
 	New-Key $old
 	New-Key "$old\E2E Vendor"
 	New-ItemProperty -Path "$old\E2E Vendor" -Name Name -Value 'E2E Vendor' -PropertyType String -Force | Out-Null
@@ -169,7 +180,10 @@ try {
 		Test-Codes $report '64-bit' 'E2E Old' @('api-0202', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $report '64-bit' 'E2E - Both Views' @('library-in-both-views', 'library-unsigned') $name
 		Test-Codes $report '32-bit' 'E2E - Both Views' @('library-in-both-views', 'library-unsigned', 'library-wrong-machine') $name
+		Test-Codes $report '64-bit' 'E2E - Program Files' @('library-expandable', 'library-unsigned') $name
+		Test-Codes $report '32-bit' 'E2E - Program Files' @('library-expandable', 'library-unsigned') $name
 		Test-Codes $report '64-bit' 'E2E - Long Export' @('library-unsigned', 'only-64-bit-programs') $name
+		Test-Codes $report '64-bit' 'E2E - Sysnative' @('library-sysnative', 'only-64-bit-programs') $name
 
 		foreach ($program in @(@($tool64, 'x64', '64-bit'), @($tool32, 'x86', '32-bit'), @("$root\program\anycpu.exe", 'x64', '64-bit'))) {
 			$for = Invoke-Tool $tool @('--json', '--for', $program[0])
@@ -188,9 +202,10 @@ try {
 		Test-Codes $every '64-bit' 'E2E - Crash' @('driver-crashed', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $every '64-bit' 'E2E - Hang' @('driver-hung', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $every '64-bit' 'E2E - Runtime Load' @('library-unsigned', 'only-64-bit-programs') $name
-		foreach ($device in 'E2E - Drive Root', 'E2E - Runtime Load', 'E2E - Oversized', 'E2E - Long Export') {
+		foreach ($device in 'E2E - Drive Root', 'E2E - Runtime Load', 'E2E - Oversized', 'E2E - Program Files', 'E2E - Long Export') {
 			Assert-That ((Get-Outcome $every '64-bit' $device) -eq 'completed') "$name --open-all completes '$device'"
 		}
+		Assert-That ((Get-Outcome $every '32-bit' 'E2E - Program Files') -eq 'completed') "$name --open-all loads the 32-bit 'E2E - Program Files' from $programFiles32"
 		Assert-That ((Get-Outcome $every '32-bit' 'E2E - Wrong Machine') -eq 'completed') "$name --open-all checks the wrong-machine DLL with the helper of its own bitness"
 		Assert-That ((Get-Outcome $every '64-bit' 'E2E - Missing Export') -eq 'not-started') "$name --open-all does not start a driver that lacks functions"
 
@@ -218,7 +233,8 @@ finally {
 		try { Set-Audit $previousAudit.Success $previousAudit.Failure }
 		catch { Assert-That $false "the audit setting is restored ($_)" }
 	}
-	Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+	Remove-Item -Recurse -Force $folders -ErrorAction SilentlyContinue
+	Assert-That (@($folders | Where-Object { Test-Path $_ }).Count -eq 0) 'every folder the run made is removed'
 	$left = @($native, $wow, $old) | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like 'E2E*' } }
 	Assert-That ($left.Count -eq 0) 'every registration the run made is removed'
 }

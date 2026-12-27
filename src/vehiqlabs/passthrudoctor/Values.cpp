@@ -119,8 +119,8 @@ namespace vehiqlabs::passthrudoctor {
 			entry.findings.push_back(
 				{Severity::NOTE, "no-protocols", "The registration lists no protocols, so programs that choose devices by protocol do not offer it.", ""});
 		const RegistryValue* const config = findValue(source.values, j2534::configValue);
-		const wstring configPath = config != nullptr && config->type == REG_EXPAND_SZ ? expandEnvironment(api, entry.config) : entry.config;
-		if (!entry.config.empty() && !fileExists(api, os.FilePath(source.view, configPath)))
+		const wstring configPath = config != nullptr && config->type == REG_EXPAND_SZ ? os.Expand(api, source.view, entry.config) : entry.config;
+		if (!entry.config.empty() && (os.IsHiddenFrom(source.view, configPath) || !fileExists(api, os.FilePath(source.view, configPath))))
 			entry.findings.push_back(
 				{Severity::WARNING, "config-not-found", "The configuration program " + utf8(configPath) + " does not exist.", reinstall});
 		return entry;

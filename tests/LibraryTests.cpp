@@ -2,6 +2,7 @@
 #include "Support.hpp"
 
 #include "vehiqlabs/passthrudoctor/Checks.hpp"
+#include "vehiqlabs/passthrudoctor/Files.hpp"
 #include "vehiqlabs/passthrudoctor/ScopedHandle.hpp"
 
 #include <algorithm>
@@ -110,15 +111,23 @@ namespace tests {
 				expect(has(inspected(source, {SignatureStatus::UNTRUSTED, L"", 0}).findings, "signature-untrusted"));
 			}};
 
-		const Test reportsPaths{"library: reports expandable and relative paths", [] {
-									Registration source = device(L"A", L"%TEMP%\\absent-acme32.dll");
-									source.values[2].type = REG_EXPAND_SZ;
-									const EntryReport expanded = inspected(source);
-									expect(has(expanded.findings, "library-expandable") && expanded.library && !expanded.library->path.starts_with(L'%'));
-									const EntryReport relative = inspected(device(L"A", L"acme32.dll"));
-									expect(has(relative.findings, "library-relative-path") && !relative.library);
-									Registration empty = device(L"A", L"");
-									expect(!inspected(empty).library);
-								}};
+		const Test reportsPaths{
+			"library: reports expandable and relative paths", [] {
+				Registration source = device(L"A", L"%TEMP%\\absent-acme32.dll");
+				source.values[2].type = REG_EXPAND_SZ;
+				const EntryReport expanded = inspected(source);
+				expect(has(expanded.findings, "library-expandable") && expanded.library && !expanded.library->path.starts_with(L'%'));
+				const EntryReport relative = inspected(device(L"A", L"acme32.dll"));
+				expect(has(relative.findings, "library-relative-path") && !relative.library);
+				Registration in32 = device(L"A", LR"(%ProgramFiles%\Acme\absent-acme32.dll)", RegistryView::BITS_32);
+				in32.values[2].type = REG_EXPAND_SZ;
+				const EntryReport seen32 = inspected(in32);
+				expect(seen32.library && seen32.library->path == expandEnvironment(systemApi(), LR"(%ProgramFiles(x86)%\Acme\absent-acme32.dll)"));
+				const EntryReport hidden = inspected(device(L"A", LR"(C:\Windows\Sysnative\acme64.dll)"));
+				expect(has(hidden.findings, "library-sysnative") && !hidden.library);
+				expect(!has(inspected(device(L"A", LR"(C:\Windows\Sysnative\acme32.dll)", RegistryView::BITS_32)).findings, "library-sysnative"));
+				Registration empty = device(L"A", L"");
+				expect(!inspected(empty).library);
+			}};
 	}
 }

@@ -20,7 +20,10 @@ namespace vehiqlabs::passthrudoctor {
 
 		[[nodiscard]] bool Is64Bit() const;
 		[[nodiscard]] bool ViewAccepts(RegistryView view, std::uint16_t machine) const;
+		[[nodiscard]] bool IsOwnView(RegistryView view) const;
+		[[nodiscard]] std::wstring Expand(const Win32Api& api, RegistryView view, std::wstring_view text) const;
 		[[nodiscard]] std::wstring FilePath(RegistryView view, std::wstring_view path) const;
+		[[nodiscard]] bool IsHiddenFrom(RegistryView view, std::wstring_view path) const;
 	};
 
 	[[nodiscard]] std::expected<OsInfo, DWORD> queryOs(const Win32Api& api);

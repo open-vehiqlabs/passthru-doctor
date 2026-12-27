@@ -3,6 +3,8 @@
 
 #include "vehiqlabs/passthrudoctor/Checks.hpp"
 
+#include <algorithm>
+
 using namespace std;
 using namespace vehiqlabs::passthrudoctor;
 
@@ -62,6 +64,15 @@ namespace tests {
 											Registration source = device(L"Acme - One", fake(L"ok"));
 											source.values[3] = textValue(L"ConfigApplication", LR"(%SystemRoot%\System32\cmd.exe)", REG_EXPAND_SZ);
 											expect(!has(describe(source, realOs(), systemApi()).findings, "config-not-found"));
+											Registration in32 = device(L"Acme - One", fake(L"ok"), RegistryView::BITS_32);
+											in32.values[3] = textValue(L"ConfigApplication", LR"(%ProgramFiles%\Acme\absent-setup.exe)", REG_EXPAND_SZ);
+											Registration hidden = device(L"Acme - One", fake(L"ok"));
+											hidden.values[3] = textValue(L"ConfigApplication", LR"(C:\Windows\Sysnative\cmd.exe)");
+											expect(has(describe(hidden, x64Os(), systemApi()).findings, "config-not-found"));
+											const EntryReport seen = describe(in32, x64Os(), systemApi());
+											expect(ranges::any_of(seen.findings, [](const Finding& item) {
+												return item.code == "config-not-found" && item.problem.contains(R"( (x86)\Acme\absent-setup.exe)");
+											}));
 										}};
 
 		// SAE J2534:2002 9.2
