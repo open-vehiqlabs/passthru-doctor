@@ -111,7 +111,7 @@ powershell -ExecutionPolicy Bypass -File tools/build.ps1 all
 
 `tools/commits.sh <base>..<head>` checks commit messages: one line in plain English that ends with a period. In CI, `tools/ci-commits.sh <before> <head>` checks the commits a push adds, and every commit of the head when the commit before the push is unknown, as after a force push; `tools/ci-commits-tests.sh` tests that choice.
 
-The fake drivers in `tests/fake/` fail in every way PassThru Doctor checks for: missing or decorated exports, a device that is not connected or in use, an open that fails, a crash, a hang, a driver that ends the process, battery voltages in the wrong unit or not rounded, a failing close, a driver that refuses to load, and drivers that load a DLL from their own folder while they run.
+The fake drivers in `tests/fake/` fail in every way PassThru Doctor checks for: missing or decorated exports, a device that is not connected or in use, an open that fails, a crash, a hang, a driver that ends the process, battery voltages in the wrong unit or not rounded, a failing close, a driver that refuses to load, and drivers that load a DLL from their own folder while they run. One more fake driver is correct but exports a name of 4096 characters.
 
 ## Licence
 

@@ -22,7 +22,6 @@ namespace vehiqlabs::passthrudoctor {
 		constexpr uint32_t certificateDirectory = 4;
 		constexpr uint32_t clrDirectory = 14;
 		constexpr uint32_t nameLimit = 65536;
-		constexpr size_t nameLengthLimit = 512;
 		constexpr uint32_t clrIlOnly = 0x1;
 		constexpr uint32_t clr32BitRequired = 0x2;
 
@@ -44,20 +43,19 @@ namespace vehiqlabs::passthrudoctor {
 			{
 				return _hasFailed;
 			}
+			[[nodiscard]] uint64_t Size() const
+			{
+				return _file.size();
+			}
 
-			[[nodiscard]] string Text(uint64_t offset)
+			[[nodiscard]] optional<span<const std::byte>> Terminated(uint64_t offset, uint64_t room) const
 			{
 				const auto rest = _file.subspan(static_cast<size_t>(min<uint64_t>(offset, _file.size())));
-				const auto window = rest.first(min(rest.size(), nameLengthLimit));
+				const auto window = rest.first(static_cast<size_t>(min<uint64_t>(rest.size(), room)));
 				const auto end = ranges::find(window, std::byte{0});
-				if (end == window.end()) {
-					_hasFailed = true;
-					return {};
-				}
-				string out;
-				for (auto at = window.begin(); at != end; ++at)
-					out += static_cast<char>(to_integer<unsigned char>(*at));
-				return out;
+				if (end == window.end())
+					return nullopt;
+				return window.first(static_cast<size_t>(end - window.begin()));
 			}
 
 		private:
@@ -88,16 +86,31 @@ namespace vehiqlabs::passthrudoctor {
 			uint32_t size = 0;
 		};
 
+		struct Place final {
+			uint64_t offset = 0;
+			uint64_t room = 0;
+		};
+
 		struct Layout final {
 			vector<Section> sections;
 			vector<Directory> directories;
 
+			[[nodiscard]] optional<Place> Find(uint32_t address) const
+			{
+				const auto after = ranges::upper_bound(sections, address, {}, &Section::address);
+				if (after == sections.begin())
+					return nullopt;
+				const Section& candidate = *prev(after);
+				const uint32_t into = address - candidate.address;
+				if (into >= candidate.rawSize)
+					return nullopt;
+				return Place{uint64_t{candidate.rawOffset} + into, candidate.rawSize - into};
+			}
+
 			[[nodiscard]] optional<uint64_t> Offset(uint32_t address, uint64_t length) const
 			{
-				for (const Section& candidate : sections)
-					if (address >= candidate.address && uint64_t{address - candidate.address} + length <= candidate.rawSize)
-						return uint64_t{candidate.rawOffset} + (address - candidate.address);
-				return nullopt;
+				const auto place = Find(address);
+				return place && length <= place->room ? optional<uint64_t>{place->offset} : nullopt;
 			}
 
 			[[nodiscard]] Directory Entry(uint32_t index) const
@@ -128,6 +141,7 @@ namespace vehiqlabs::passthrudoctor {
 			}
 			if (file.HasFailed())
 				return nullopt;
+			ranges::stable_sort(result.sections, {}, &Section::address);
 			return result;
 		}
 
@@ -152,14 +166,20 @@ namespace vehiqlabs::passthrudoctor {
 			if (!at)
 				return false;
 			const uint32_t count = file.U32(*at + 24);
+			if (count == 0)
+				return !file.HasFailed();
 			const auto names = imageLayout.Offset(file.U32(*at + 32), uint64_t{count} * 4U);
 			if (count > nameLimit || !names)
 				return false;
+			uint64_t total = 0;
 			for (uint32_t index = 0; index < count; ++index) {
-				const auto name = imageLayout.Offset(file.U32(*names + (uint64_t{index} * 4U)), 1);
-				if (!name)
+				const auto place = imageLayout.Find(file.U32(*names + (uint64_t{index} * 4U)));
+				const auto name = place ? file.Terminated(place->offset, place->room) : nullopt;
+				if (!name || name->size() + 1 > file.Size() - total)
 					return false;
-				image.exports.push_back(file.Text(*name));
+				total += name->size() + 1;
+				string& text = image.exports.emplace_back(name->size(), '\0');
+				ranges::transform(*name, text.begin(), [](std::byte value) { return static_cast<char>(to_integer<unsigned char>(value)); });
 			}
 			return !file.HasFailed();
 		}

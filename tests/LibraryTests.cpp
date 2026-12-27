@@ -23,6 +23,8 @@ namespace tests {
 										 const EntryReport entry = inspected(device(L"Acme - One", fake(L"ok"), nativeView()));
 										 expect(entry.findings.empty() && entry.library && entry.library->machine == nativeMachine());
 										 expect(entry.library->isSignatureChecked && entry.library->missingExports.empty());
+										 const EntryReport longName = inspected(device(L"Acme - Long", fake(L"long-name"), nativeView()));
+										 expect(longName.findings.empty() && longName.library && longName.library->missingExports.empty());
 									 }};
 
 		const Test reportsFiles{"library: reports missing, unreadable and large files", [] {

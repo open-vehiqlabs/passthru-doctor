@@ -132,6 +132,7 @@ try {
 	Register-Device $native 'E2E - Runtime Load' "$root\x64\fake-runtime-load.dll" | Out-Null
 	Register-Device $native 'E2E - Both Views' "$root\x64\fake-both-views.dll" | Out-Null
 	Register-Device $wow 'E2E - Both Views' "$root\x64\fake-both-views.dll" | Out-Null
+	Register-Device $native 'E2E - Long Export' "$root\x64\fake-long-name.dll" | Out-Null
 	New-Key $old
 	New-Key "$old\E2E Vendor"
 	New-ItemProperty -Path "$old\E2E Vendor" -Name Name -Value 'E2E Vendor' -PropertyType String -Force | Out-Null
@@ -168,6 +169,7 @@ try {
 		Test-Codes $report '64-bit' 'E2E Old' @('api-0202', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $report '64-bit' 'E2E - Both Views' @('library-in-both-views', 'library-unsigned') $name
 		Test-Codes $report '32-bit' 'E2E - Both Views' @('library-in-both-views', 'library-unsigned', 'library-wrong-machine') $name
+		Test-Codes $report '64-bit' 'E2E - Long Export' @('library-unsigned', 'only-64-bit-programs') $name
 
 		foreach ($program in @(@($tool64, 'x64', '64-bit'), @($tool32, 'x86', '32-bit'), @("$root\program\anycpu.exe", 'x64', '64-bit'))) {
 			$for = Invoke-Tool $tool @('--json', '--for', $program[0])
@@ -186,7 +188,7 @@ try {
 		Test-Codes $every '64-bit' 'E2E - Crash' @('driver-crashed', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $every '64-bit' 'E2E - Hang' @('driver-hung', 'library-unsigned', 'only-64-bit-programs') $name
 		Test-Codes $every '64-bit' 'E2E - Runtime Load' @('library-unsigned', 'only-64-bit-programs') $name
-		foreach ($device in 'E2E - Drive Root', 'E2E - Runtime Load', 'E2E - Oversized') {
+		foreach ($device in 'E2E - Drive Root', 'E2E - Runtime Load', 'E2E - Oversized', 'E2E - Long Export') {
 			Assert-That ((Get-Outcome $every '64-bit' $device) -eq 'completed') "$name --open-all completes '$device'"
 		}
 		Assert-That ((Get-Outcome $every '32-bit' 'E2E - Wrong Machine') -eq 'completed') "$name --open-all checks the wrong-machine DLL with the helper of its own bitness"
