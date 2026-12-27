@@ -1,0 +1,13 @@
+EXPORTS
+	PassThruConnect
+	PassThruDisconnect
+	PassThruReadMsgs
+	PassThruWriteMsgs
+	PassThruStartPeriodicMsg
+	PassThruStopPeriodicMsg
+	PassThruStartMsgFilter
+	PassThruStopMsgFilter
+	PassThruSetProgrammingVoltage
+	PassThruReadVersion
+	PassThruGetLastError
+	PassThruIoctl

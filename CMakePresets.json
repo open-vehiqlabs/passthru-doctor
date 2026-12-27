@@ -1,0 +1,68 @@
+{
+	"version": 6,
+	"configurePresets": [
+		{
+			"name": "clang-cl",
+			"hidden": true,
+			"generator": "Ninja",
+			"binaryDir": "${sourceDir}/build/${presetName}",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Release",
+				"CMAKE_CXX_COMPILER": "clang-cl",
+				"CMAKE_RC_COMPILER": "llvm-rc",
+				"CMAKE_LINKER": "lld-link",
+				"CMAKE_AR": "llvm-lib",
+				"CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+			}
+		},
+		{
+			"name": "x86",
+			"inherits": "clang-cl",
+			"cacheVariables": {"CMAKE_CXX_COMPILER_TARGET": "i686-pc-windows-msvc", "PASSTHRUDOCTOR_PEER_DIR": "${sourceDir}/build/x64"}
+		},
+		{
+			"name": "x64",
+			"inherits": "clang-cl",
+			"cacheVariables": {"CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc", "PASSTHRUDOCTOR_PEER_DIR": "${sourceDir}/build/x86"}
+		},
+		{
+			"name": "coverage",
+			"inherits": "x64",
+			"cacheVariables": {"PROJECT_COVERAGE": "ON"}
+		},
+		{
+			"name": "sanitize",
+			"inherits": "x64",
+			"cacheVariables": {"PROJECT_SANITIZE": "ON"}
+		},
+		{
+			"name": "release-x86",
+			"inherits": "clang-cl",
+			"cacheVariables": {"CMAKE_CXX_COMPILER_TARGET": "i686-pc-windows-msvc", "PASSTHRUDOCTOR_TESTS": "OFF"}
+		},
+		{
+			"name": "release-x64",
+			"inherits": "clang-cl",
+			"cacheVariables": {"CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc", "PASSTHRUDOCTOR_TESTS": "OFF"}
+		}
+	],
+	"buildPresets": [
+		{"name": "x86", "configurePreset": "x86"},
+		{"name": "x64", "configurePreset": "x64"},
+		{"name": "coverage", "configurePreset": "coverage"},
+		{"name": "sanitize", "configurePreset": "sanitize"},
+		{"name": "release-x86", "configurePreset": "release-x86"},
+		{"name": "release-x64", "configurePreset": "release-x64"}
+	],
+	"testPresets": [
+		{"name": "x86", "configurePreset": "x86", "output": {"outputOnFailure": true}},
+		{"name": "x64", "configurePreset": "x64", "output": {"outputOnFailure": true}},
+		{"name": "coverage", "configurePreset": "coverage", "output": {"outputOnFailure": true}},
+		{
+			"name": "sanitize",
+			"configurePreset": "sanitize",
+			"output": {"outputOnFailure": true},
+			"environment": {"ASAN_OPTIONS": "handle_segv=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"}
+		}
+	]
+}

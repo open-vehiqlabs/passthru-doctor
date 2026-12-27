@@ -1,0 +1,13 @@
+standard	year	clause	title
+SAE J2534	2002	7.2	API functions
+SAE J2534	2002	9.2	Win32 registration
+SAE J2534	2002	9.2.2.1	Export library definition file
+SAE J2534-1	2004	7.2.1	PassThruOpen
+SAE J2534-1	2004	7.2.2	PassThruClose
+SAE J2534-1	2004	7.2.12	PassThruReadVersion
+SAE J2534-1	2004	7.2.13	PassThruGetLastError
+SAE J2534-1	2004	7.2.14.3	Ioctl ID values
+SAE J2534-1	2004	7.3.3	READ_VBATT
+SAE J2534-1	2004	9.2	Win32 registry
+SAE J2534-1	2004	9.2.2.1	Export library definition file
+SAE J2534-1	2004	10	Return value error codes

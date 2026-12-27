@@ -1,0 +1,15 @@
+EXPORTS
+	_PassThruOpen@8 = PassThruOpen
+	_PassThruClose@4 = PassThruClose
+	PassThruConnect
+	PassThruDisconnect
+	PassThruReadMsgs
+	PassThruWriteMsgs
+	PassThruStartPeriodicMsg
+	PassThruStopPeriodicMsg
+	PassThruStartMsgFilter
+	PassThruStopMsgFilter
+	PassThruSetProgrammingVoltage
+	PassThruReadVersion
+	PassThruGetLastError
+	PassThruIoctl

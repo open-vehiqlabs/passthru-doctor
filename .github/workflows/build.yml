@@ -1,0 +1,107 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the commit messages
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then exit 0; fi
+          bash tools/ci-commits-tests.sh
+          bash tools/ci-commits.sh "$BASE" "$HEAD"
+      - name: Install LLVM 23.1.7
+        shell: pwsh
+        run: tools/install-llvm.ps1
+      - name: Run every check
+        shell: pwsh
+        run: tools/build.ps1 all
+      - name: Keep the release build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: passthru-doctor
+          path: build/dist
+          if-no-files-found: error
+      - name: Keep the fake drivers for the end-to-end tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fake-drivers
+          path: |
+            build/x64/tests/fakes
+            build/x86/tests/fakes
+          if-no-files-found: error
+
+  e2e:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the release build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: passthru-doctor
+          path: build/dist
+      - name: Get the fake drivers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fake-drivers
+          path: build
+      - name: Run the release build against real registrations
+        shell: pwsh
+        env:
+          PASSTHRUDOCTOR_E2E: '1'
+        run: tools/e2e.ps1 -Dist build/dist -Fakes64 build/x64/tests/fakes -Fakes32 build/x86/tests/fakes
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, e2e]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23.1.7
+        shell: pwsh
+        run: tools/install-llvm.ps1
+      - name: Build the release twice and compare
+        shell: pwsh
+        run: tools/build.ps1 release
+      - name: Get the release build of the check job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: passthru-doctor
+          path: build/checked
+      - name: Compare with the release build of the check job
+        shell: pwsh
+        run: |
+          foreach ($name in 'passthru-doctor.exe', 'passthru-doctor-x86.exe') {
+            if ((Get-FileHash "build/dist/$name").Hash -ne (Get-FileHash "build/checked/$name").Hash) { throw "$name differs from the release build of the check job" }
+          }
+      - name: Upload the files to a draft release of the tag
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME build/dist/passthru-doctor.exe build/dist/passthru-doctor-x86.exe build/dist/SHA256SUMS --draft --verify-tag --notes '' --title "PassThru Doctor $($env:GITHUB_REF_NAME.TrimStart('v'))" --repo $env:GITHUB_REPOSITORY

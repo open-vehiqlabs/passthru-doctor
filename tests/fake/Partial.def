@@ -1,0 +1,5 @@
+EXPORTS
+	PassThruClose
+	PassThruConnect
+	PassThruReadVersion
+	PassThruGetLastError

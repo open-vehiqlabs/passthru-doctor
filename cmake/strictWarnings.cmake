@@ -1,0 +1,53 @@
+include_guard(GLOBAL)
+
+option(PROJECT_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(PROJECT_COVERAGE "Instrument for source-based coverage" OFF)
+
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+	message(FATAL_ERROR "project_strict knows the warnings of clang-cl, not of ${CMAKE_CXX_COMPILER_ID} with the ${CMAKE_CXX_COMPILER_FRONTEND_VARIANT} front end")
+endif()
+
+execute_process(COMMAND "${CMAKE_CXX_COMPILER}" /clang:-print-resource-dir OUTPUT_VARIABLE project_resource_dir OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+set(project_runtime_dir "${project_resource_dir}/lib/windows")
+
+function(project_runtime_library variable name)
+	set(library "${project_runtime_dir}/clang_rt.${name}-x86_64.lib")
+	if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT EXISTS "${library}")
+		message(FATAL_ERROR "${name} needs an x64 build and ${library}")
+	endif()
+	set(${variable} "${library}" PARENT_SCOPE)
+endfunction()
+
+if(PROJECT_SANITIZE)
+	project_runtime_library(project_asan asan_dynamic)
+	project_runtime_library(project_asan_thunk asan_static_runtime_thunk)
+	project_runtime_library(project_ubsan ubsan_standalone)
+	project_runtime_library(project_ubsan_cxx ubsan_standalone_cxx)
+	set(project_asan_runtime "${project_runtime_dir}/clang_rt.asan_dynamic-x86_64.dll")
+endif()
+if(PROJECT_COVERAGE)
+	project_runtime_library(project_profile profile)
+endif()
+
+function(project_strict target)
+	target_compile_features(${target} PUBLIC cxx_std_23)
+	set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
+	target_compile_definitions(${target} PRIVATE _HAS_EXCEPTIONS=0)
+	target_compile_options(${target} PRIVATE /W4 /WX /permissive- /utf-8 /Zc:__cplusplus /EHs-c- /GR-
+		-Wcomma -Wextra-semi -Wextra-semi-stmt -Wformat=2 -Wimplicit-fallthrough -Wmissing-noreturn -Wshadow-all -Wunreachable-code
+		-Wunused-lambda-capture -Wunused-private-field -Wunused-template -Wconversion -Wsign-conversion
+		"/clang:-ffile-prefix-map=${PROJECT_SOURCE_DIR}=." "/clang:-ffile-prefix-map=${PROJECT_BINARY_DIR}=build")
+	if(PROJECT_SANITIZE)
+		target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all "-fsanitize-ignorelist=${CMAKE_CURRENT_FUNCTION_LIST_DIR}/sanitizerIgnore.txt")
+		target_link_libraries(${target} PUBLIC "${project_asan}" "${project_asan_thunk}" "${project_ubsan}" "${project_ubsan_cxx}")
+		target_link_options(${target} PUBLIC /OPT:NOICF)
+		get_target_property(kind ${target} TYPE)
+		if(NOT kind STREQUAL "STATIC_LIBRARY")
+			add_custom_command(TARGET ${target} POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${project_asan_runtime}" "$<TARGET_FILE_DIR:${target}>")
+		endif()
+	endif()
+	if(PROJECT_COVERAGE)
+		target_compile_options(${target} PRIVATE -fprofile-instr-generate -fcoverage-mapping)
+		target_link_libraries(${target} PUBLIC "${project_profile}")
+	endif()
+endfunction()

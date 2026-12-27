@@ -1,0 +1,11 @@
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+	set(PASSTHRUDOCTOR_OUTPUT passthru-doctor)
+else()
+	set(PASSTHRUDOCTOR_OUTPUT passthru-doctor-x86)
+endif()
+configure_file(PassThruDoctor.rc.in "${CMAKE_CURRENT_BINARY_DIR}/PassThruDoctor.rc" @ONLY)
+
+add_executable(passthru_doctor Main.cpp "${CMAKE_CURRENT_BINARY_DIR}/PassThruDoctor.rc")
+set_target_properties(passthru_doctor PROPERTIES OUTPUT_NAME "${PASSTHRUDOCTOR_OUTPUT}" RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+target_link_libraries(passthru_doctor PRIVATE passthrudoctor::passthrudoctor)
+project_strict(passthru_doctor)
