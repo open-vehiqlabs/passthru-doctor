@@ -17,9 +17,22 @@ For every driver registration it finds, PassThru Doctor checks:
 
 Registrations for API 05.00 are named in the report, with the registry view they are in, but this version does not check them.
 
+## Download
+
+Each [release](https://github.com/open-vehiqlabs/passthru-doctor/releases) has these files:
+
+| File | What it holds |
+| --- | --- |
+| `passthru-doctor-<version>-windows.zip` | `passthru-doctor.exe`, `passthru-doctor-x86.exe` and the licence, in one archive. |
+| `passthru-doctor.exe` | The program for 64-bit Windows. |
+| `passthru-doctor-x86.exe` | The program for 32-bit Windows, and the helper that `passthru-doctor.exe` uses to check 32-bit drivers. |
+| `SHA256SUMS` | The SHA-256 sum of each of the other files. |
+
+To check a file, run `Get-FileHash <file> -Algorithm SHA256` in PowerShell and compare the value with the line for that file in `SHA256SUMS`. The release workflow builds the files of a tag twice and requires the same bytes from both builds.
+
 ## How to run
 
-PassThru Doctor runs on Windows 10 or later. Download `passthru-doctor.exe` and `passthru-doctor-x86.exe` into one folder and run, in a command prompt:
+PassThru Doctor runs on Windows 10 or later. Extract the zip into a folder, or download `passthru-doctor.exe` and `passthru-doctor-x86.exe` into one folder, and run, in a command prompt:
 
 ```
 passthru-doctor
@@ -92,7 +105,7 @@ powershell -ExecutionPolicy Bypass -File tools/build.ps1 all
 | `tidy` | `clang-tidy` with `.clang-tidy`, warnings as errors, and `tools/finals.py`, which requires every class to be `final` unless it is a base class. |
 | `coverage` | Runs the tests with source-based coverage; every line, branch, function and region of `src/` and `apps/` must run. |
 | `sanitize` | Runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer. |
-| `release` | Builds the release x86 and x64 tool twice in different folders, requires both builds to be identical byte for byte, and puts them with their SHA-256 sums and the licence into `build/dist`. |
+| `release` | Builds the release x86 and x64 tool twice in different folders, requires both builds to be identical byte for byte, and puts them with the licence into `build/dist`. `tools/archive.py` adds the zip, named with the version that the programs report; it stores the files uncompressed, in a fixed order, with a fixed time and the same attributes for each file, so its bytes depend only on the files it holds. `SHA256SUMS` lists the sums of both programs and the zip. The version of a release is set in `CMakeLists.txt` alone. |
 
 `tools/e2e.ps1` runs the release build end to end on a real Windows machine: it writes driver registrations for the fake drivers into both registry views, runs both programs in every mode against them, checks the exit codes, the findings and the JSON, checks in the Windows Filtering Platform audit log that the programs open no network connection, after a loopback connection of its own shows that the log records connections, and removes everything it wrote and restores the audit setting it found. It changes `HKLM`, so it runs only in CI, on a throwaway machine, where the `e2e` job of the workflow sets `PASSTHRUDOCTOR_E2E=1`.
 

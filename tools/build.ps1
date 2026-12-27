@@ -101,10 +101,18 @@ function Invoke-Sanitize {
 	Build-Preset 'sanitize' 'x64' -Test
 }
 
+function Get-Version([string]$Program) {
+	$answer = (& $Program --version) -join "`n"
+	Assert-Success "$Program --version"
+	if ($answer -notmatch '^PassThru Doctor (\d+\.\d+\.\d+)$') { throw "$Program --version answers '$answer', not 'PassThru Doctor <version>'" }
+	$Matches[1]
+}
+
 function Invoke-Release {
 	$dist = 'build/dist'
 	Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
 	New-Item -ItemType Directory $dist | Out-Null
+	$programs = @{ x86 = 'passthru-doctor-x86.exe'; x64 = 'passthru-doctor.exe' }
 	foreach ($architecture in 'x86', 'x64') {
 		$preset = "release-$architecture"
 		Build-Preset $preset $architecture
@@ -114,15 +122,21 @@ function Invoke-Release {
 			cmake --build "build/$preset-again"
 			Assert-Success "build the second $preset"
 		}
-		$name = if ($architecture -eq 'x86') { 'passthru-doctor-x86.exe' } else { 'passthru-doctor.exe' }
+		$name = $programs[$architecture]
 		$first = (Get-FileHash "build/$preset/$name" -Algorithm SHA256).Hash
 		$second = (Get-FileHash "build/$preset-again/$name" -Algorithm SHA256).Hash
 		if ($first -ne $second) { throw "$name differs between two builds: $first and $second" }
 		Copy-Item "build/$preset/$name" $dist
 	}
 	Copy-Item LICENSE $dist
-	Get-ChildItem $dist -Filter '*.exe' | ForEach-Object {
-		"$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+	$version = Get-Version "$dist/$($programs.x64)"
+	$other = Get-Version "$dist/$($programs.x86)"
+	if ($other -ne $version) { throw "$($programs.x86) is version $other, $($programs.x64) is version $version" }
+	$archive = "passthru-doctor-$version-windows.zip"
+	python -B tools/archive.py "$dist/$archive" "$dist/$($programs.x64)" "$dist/$($programs.x86)" "$dist/LICENSE"
+	Assert-Success 'the release archive'
+	$programs.x64, $programs.x86, $archive | ForEach-Object {
+		"$((Get-FileHash "$dist/$_" -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
 	} | Set-Content -Encoding ascii "$dist/SHA256SUMS"
 	Get-Content "$dist/SHA256SUMS"
 }

@@ -97,11 +97,17 @@ jobs:
       - name: Compare with the release build of the check job
         shell: pwsh
         run: |
-          foreach ($name in 'passthru-doctor.exe', 'passthru-doctor-x86.exe') {
+          $names = (Get-ChildItem build/dist -File).Name
+          if (Compare-Object $names (Get-ChildItem build/checked -File).Name) { throw 'The release build and the release build of the check job hold different files' }
+          foreach ($name in $names) {
             if ((Get-FileHash "build/dist/$name").Hash -ne (Get-FileHash "build/checked/$name").Hash) { throw "$name differs from the release build of the check job" }
           }
       - name: Upload the files to a draft release of the tag
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME build/dist/passthru-doctor.exe build/dist/passthru-doctor-x86.exe build/dist/SHA256SUMS --draft --verify-tag --notes '' --title "PassThru Doctor $($env:GITHUB_REF_NAME.TrimStart('v'))" --repo $env:GITHUB_REPOSITORY
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $archive = "build/dist/passthru-doctor-$version-windows.zip"
+          if (-not (Test-Path $archive)) { throw "The tag $env:GITHUB_REF_NAME does not name the version of CMakeLists.txt: build/dist holds no passthru-doctor-$version-windows.zip" }
+          gh release create $env:GITHUB_REF_NAME build/dist/passthru-doctor.exe build/dist/passthru-doctor-x86.exe $archive build/dist/SHA256SUMS --draft --verify-tag --notes '' --title "PassThru Doctor $version" --repo $env:GITHUB_REPOSITORY
